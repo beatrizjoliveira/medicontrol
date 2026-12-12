@@ -1,0 +1,2 @@
+# Faz o GitHub contar os scripts SQL nas estatísticas de linguagem do repositório
+*.sql linguist-language=SQL linguist-detectable=true
