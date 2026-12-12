@@ -1,14 +1,18 @@
 -- ============================================================================
--- MediControl — Banco de dados (MySQL 8)
+-- MediControl — Banco de dados (MySQL 8 / MariaDB 10.11)
 -- Controle de medicamentos para idosos
 -- Projeto do 2º semestre de Engenharia de Software (UMC)
 -- Disciplina: Banco de Dados
 -- Baseado no documento do projeto MediControl
 -- ============================================================================
--- Como executar:
+-- Como executar (nesta ordem):
 --   mysql -u root -p < 01_criacao_tabelas.sql
 --   mysql -u root -p < 02_views_procedures.sql
 --   mysql -u root -p < 03_dados_exemplo.sql
+--   mysql -u root -p < 04_funcoes_indices_transacoes.sql
+--
+-- Para recomeçar do zero (apaga tudo), rode antes:
+--   DROP DATABASE IF EXISTS medicontrol;
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS medicontrol
@@ -19,7 +23,11 @@ USE medicontrol;
 
 -- ----------------------------------------------------------------------------
 -- Usuários do sistema: paciente, responsável ou médico (RF001, RF002)
--- Regra de negócio: senha com no mínimo 8 caracteres
+-- Regra de negócio: senha com no mínimo 8 caracteres.
+-- Observação: na aplicação real, a senha deve ser guardada como hash
+-- (nunca em texto puro). Nesse caso, o CHECK de tamanho abaixo não vale
+-- para o hash: o mínimo de 8 caracteres deve ser conferido na aplicação,
+-- antes de gerar o hash.
 -- ----------------------------------------------------------------------------
 CREATE TABLE usuario (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -122,6 +130,9 @@ CREATE TABLE horario_medicamento (
 -- Registro de ingestão (RF009, RF010, RF019): cada horário previsto gera
 -- um registro, que fica como pendente até o paciente confirmar a ingestão
 -- (com data e hora) ou ser marcado como omitido.
+-- A data de confirmação só existe quando o status é 'confirmado', e não
+-- pode haver dois registros para o mesmo horário previsto (senão as
+-- consultas duplicariam a dose e a adesão ficaria distorcida).
 -- ----------------------------------------------------------------------------
 CREATE TABLE registro_ingestao (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -130,7 +141,12 @@ CREATE TABLE registro_ingestao (
   status VARCHAR(15) NOT NULL DEFAULT 'pendente',
   data_hora_confirmacao DATETIME,
   FOREIGN KEY (horario_medicamento_id) REFERENCES horario_medicamento (id),
-  CHECK (status IN ('pendente', 'confirmado', 'omitido'))
+  UNIQUE (horario_medicamento_id, data_hora_prevista),
+  CHECK (status IN ('pendente', 'confirmado', 'omitido')),
+  CHECK (
+    (status = 'confirmado' AND data_hora_confirmacao IS NOT NULL)
+    OR (status <> 'confirmado' AND data_hora_confirmacao IS NULL)
+  )
 );
 
 -- ----------------------------------------------------------------------------

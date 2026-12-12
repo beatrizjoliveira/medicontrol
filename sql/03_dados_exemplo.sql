@@ -1,8 +1,10 @@
 -- ============================================================================
--- MediControl — Dados de exemplo (MySQL 8)
+-- MediControl — Dados de exemplo (MySQL 8 / MariaDB 10.11)
 -- Dados fictícios, só para testar o banco. Execute depois de
 -- 01_criacao_tabelas.sql e 02_views_procedures.sql:
 --   mysql -u root -p < 03_dados_exemplo.sql
+-- Execute uma única vez: os e-mails e CPFs são UNIQUE, então rodar de novo
+-- dá erro. Para repetir, apague o banco e rode desde o 01.
 -- ============================================================================
 
 USE medicontrol;
@@ -48,14 +50,27 @@ INSERT INTO registro_ingestao (horario_medicamento_id, data_hora_prevista, statu
 INSERT INTO alerta (registro_ingestao_id, responsavel_id, canal, enviado)
 VALUES (3, 1, 'push', TRUE);
 
+-- Ingestões pendentes do dia 02/02/2025 (para testar a confirmação e a
+-- transação do arquivo 04): Losartana às 08:00 e às 20:00
+INSERT INTO registro_ingestao (horario_medicamento_id, data_hora_prevista, status) VALUES
+  (1, '2025-02-02 08:00:00', 'pendente'),
+  (2, '2025-02-02 20:00:00', 'pendente');
+
+-- Alerta ainda NÃO enviado, referente à dose pendente das 20:00 do dia
+-- 02/02 (registro 5). É o alerta que a transação do arquivo 04 cancela.
+INSERT INTO alerta (registro_ingestao_id, responsavel_id, canal, enviado)
+VALUES (5, 1, 'whatsapp', FALSE);
+
 -- ----------------------------------------------------------------------------
 -- Exemplos de consulta para testar o banco:
 -- ----------------------------------------------------------------------------
 -- Histórico de medicação do paciente:
 --   SELECT * FROM vw_historico_medicacao;
--- Adesão ao tratamento:
+-- Adesão ao tratamento (2 confirmadas, 1 omitida e 2 pendentes => 66.7):
 --   SELECT * FROM vw_adesao_paciente;
 -- Medicamentos do dia:
 --   CALL sp_medicamentos_do_dia(2, '2025-02-01');
--- Confirmar uma ingestão pendente:
---   CALL sp_registrar_confirmacao(3);
+-- Confirmar a ingestão pendente das 08:00 do dia 02/02 (registro 4):
+--   CALL sp_registrar_confirmacao(4);
+-- O registro 5 fica pendente de propósito: é usado no exemplo de transação
+-- do arquivo 04.

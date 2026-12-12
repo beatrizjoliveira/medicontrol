@@ -15,9 +15,12 @@ Banco de dados do **MediControl**, aplicativo de controle de medicamentos para i
 - **Registro de ingestão**: cada horário previsto gera um registro, que fica como pendente até o paciente confirmar a ingestão (com data e hora) ou ser marcado como omitido.
 - **Alertas**: alerta registrado para o responsável quando o paciente não confirma a ingestão no prazo, por push ou WhatsApp.
 - **Histórico de medicação**: view com cada ingestão prevista, medicamento, dose, horário, status e confirmação.
-- **Adesão ao tratamento**: view com total previsto, total confirmado, total omitido e percentual de adesão por paciente.
-- **Confirmação de ingestão**: procedure que marca o medicamento como tomado, registrando data e hora.
-- **Medicamentos do dia**: procedure que lista os medicamentos de um paciente em uma data, com horário, dose e status.
+- **Adesão ao tratamento**: view com total previsto, total confirmado, total omitido, total pendente e percentual de adesão por paciente (o percentual só considera doses confirmadas ou omitidas; dose pendente ainda pode ser tomada).
+- **Confirmação de ingestão**: procedure que marca o medicamento como tomado, registrando data e hora (gera erro se o registro não existir ou já estiver resolvido).
+- **Medicamentos do dia**: procedure que lista os medicamentos de um paciente em uma data, com horário, dose e status, só de tratamentos vigentes na data.
+- **Percentual de adesão por período**: function que devolve a adesão de um paciente entre duas datas, para usar dentro de qualquer consulta.
+- **Índices**: para doses pendentes atrasadas, tratamentos vigentes do paciente e fila de alertas não enviados.
+- **Transações**: exemplos comentados de cadastro atômico de medicamento com horários, rollback e confirmação de dose com cancelamento do alerta pendente.
 
 ### Planejado (aplicativo — fora do escopo deste repositório de banco de dados)
 
@@ -38,9 +41,10 @@ Banco de dados do **MediControl**, aplicativo de controle de medicamentos para i
 ```text
 medicontrol/
 ├── sql/
-│   ├── 01_criacao_tabelas.sql   # cria o banco medicontrol, as tabelas, as restrições e a trigger
-│   ├── 02_views_procedures.sql  # views de histórico e adesão, procedures de confirmação e do dia
-│   └── 03_dados_exemplo.sql     # dados fictícios de exemplo e consultas para testar o banco
+│   ├── 01_criacao_tabelas.sql            # cria o banco medicontrol, as tabelas, as restrições e as triggers
+│   ├── 02_views_procedures.sql           # views de histórico e adesão, procedures de confirmação e do dia
+│   ├── 03_dados_exemplo.sql              # dados fictícios de exemplo e consultas para testar o banco
+│   └── 04_funcoes_indices_transacoes.sql # function de adesão por período, índices e exemplos de transação
 └── README.md
 ```
 
@@ -62,6 +66,9 @@ mysql -u root -p < sql/02_views_procedures.sql
 
 # Insira os dados de exemplo (opcional)
 mysql -u root -p < sql/03_dados_exemplo.sql
+
+# Crie a function e os índices e rode os exemplos de transação (opcional)
+mysql -u root -p < sql/04_funcoes_indices_transacoes.sql
 ```
 
 Depois, para testar o banco:
@@ -77,7 +84,10 @@ SELECT * FROM vw_adesao_paciente;
 CALL sp_medicamentos_do_dia(2, '2025-02-01');
 
 -- Confirmar uma ingestão pendente
-CALL sp_registrar_confirmacao(3);
+CALL sp_registrar_confirmacao(4);
+
+-- Percentual de adesão do paciente 2 em fevereiro de 2025
+SELECT fn_percentual_adesao(2, '2025-02-01', '2025-02-28');
 ```
 
 ## Modelo de dados
